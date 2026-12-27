@@ -2,9 +2,20 @@
 
 为 Windows Steam 版 Defilade 的前线（Frontlines）和 RTS 遭遇战（Skirmish RTS）增加可配置的双队房间。保留原版特殊分队，默认可选到 8v8。仅面向好友邀请的私人房间。
 
-## 安装
+## 下载与安装
 
-适配 v0.1.277，Steam Build 27690032。所有玩家安装相同版本，关闭游戏后在 PowerShell 中执行（需要 Git）：
+[下载完整 ZIP（GitHub Releases）](https://github.com/azmiao/DefiladeMutiPlayer/releases/latest)。在 **Assets** 中选择 `DefiladeMultiPlayer-v版本号.zip`，不要下载 `Source code`。已包含 DFL 加载器，无需 Git、PowerShell 或 DefiladeSE。
+
+适配 Windows Steam v0.1.277（Build 27690032）。4v4 及以上房间的所有玩家都需要安装相同版本。
+
+1. 关闭游戏。在 Steam 库中右键 Defilade → 管理 → 浏览本地文件，找到 `Defilade.exe` 所在目录。
+2. **仅首次安装**：把该目录中的 `libgodotsteam.windows.template_release.x86_64.dll` 重命名为 `libgodotsteam.beforedfl.dll`，保留在原目录。加载器需要这个确切文件名。若已有备份或 `dfl` 目录，先停止，切勿覆盖原版备份。
+3. 解压 ZIP，将里面的 `dfl` 文件夹和 `libgodotsteam.windows.template_release.x86_64.dll` 放到 `Defilade.exe` 旁边，不要放进 `mods`。
+4. 从 Steam 启动，确认主菜单底部出现 `Dynamic Teams`。创建私人房间，在「队伍」中继续切换至 4v4 或更大规模。
+
+**更新本 MOD**：关闭游戏，保留原版备份，不再重命名 DLL。先另存 `dfl/dynamic_teams.json`，覆盖安装新包后恢复配置。已有本项目脚本安装的同版本无需重复安装。其他 DFL 用户请勿直接覆盖已有加载器或同时启用 `four_v_four`。独立的 DefiladeSE 和 `mods` 目录无需修改。
+
+### 可选：从源码安装（需要 Git）
 
 ```powershell
 git clone https://github.com/azmiao/DefiladeMutiPlayer.git
@@ -33,7 +44,16 @@ $game = 'E:\SteamLibrary\steamapps\common\Defilade'
 
 ## 卸载
 
-关闭游戏，在相同目录执行 ` .\install.ps1 -Game $game -Uninstall`。若无其他 DFL 插件，会恢复原 DLL，并将设置保存在游戏目录的 `dfl.disabled-时间戳` 中。若 Steam 更新已替换 DLL，脚本会拒绝覆盖，避免还原过期文件。
+关闭游戏。若还有其他插件使用 DFL，只移除 `dfl/plugins/dynamic_teams` 和 `dfl/dynamic_teams.json`，保留加载器及备份。
+
+- **ZIP 手动安装**：确认原版备份仍在，移走 `dfl` 目录和本包的代理 DLL，将 `libgodotsteam.beforedfl.dll` 改回 `libgodotsteam.windows.template_release.x86_64.dll`。
+- **脚本安装**：执行 `.\install.ps1 -Game $game -Uninstall`。
+
+如果 Steam 更新已替换 DLL，或不确定哪个文件是原版，不要覆盖新版 DLL；移走本 MOD 后通过 Steam 验证游戏文件完整性。
+
+## 构建发布包
+
+在仓库根目录用 PowerShell 7 运行 `pwsh -File .\package.ps1`（需要 Git）。脚本下载固定版本的 DFL，校验代理 DLL，输出 ZIP 及 SHA-256。无需本地安装游戏。
 
 ## 许可
 
