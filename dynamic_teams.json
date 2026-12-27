@@ -1,5 +1,10 @@
 {
   "team": {
     "max_size": 8
+  },
+  "map": {
+    "small_max_team_size": 4,
+    "medium_max_team_size": 6,
+    "large_max_team_size": 10
   }
 }

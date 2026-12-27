@@ -2,6 +2,22 @@ extends "../../lobby.gd"
 const CAPACITY := "res://scripts/core/match_seats.gd"
 const COLOURS := "res://scripts/core/player_colour.gd"
 
+# Skirmish HQs are placed by StartBase, not by the Frontlines vehicle kit.
+# Ground IDs and size indices are for build 27690032.
+func _hq_limit(rules, limits: Array) -> int:
+	match rules.ground(self):
+		8:
+			return limits[clampi(rules.gen(self).size, 0, 2)]
+		11:
+			# Eastern Front Village: 460, 600, 860, 1680, 2240 metres.
+			return [3, 3, 4, limits[1], limits[2]][rules.size(self)]
+		13:
+			return limits[2]
+		5, 7, 9:
+			return limits[1]
+		_:
+			return limits[0]
+
 func can_start() -> String:
 	if i_am_owner() and in_lobby():
 		var size: int = front_seats() if front_game() else 0
@@ -12,6 +28,11 @@ func can_start() -> String:
 			return "Select a team size within the host limit."
 		if size > 3 and dfl_matching == null:
 			return "Waiting for Dynamic Teams version check."
+		if size > 3 and rts():
+			var limits: Array = dfl_matching.core.plugins.dynamic_teams.node.map_limits
+			var cap := _hq_limit(load("res://scripts/modes/rts_lobby.gd"), limits)
+			if size > cap:
+				return "HQ spacing: choose a larger map or reduce teams to %dv%d." % [cap, cap]
 	return super.can_start()
 
 func front_seats() -> int:

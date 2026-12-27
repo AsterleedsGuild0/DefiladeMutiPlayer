@@ -3,6 +3,8 @@ const ID := "dynamic_teams"
 const LIMIT_KEY := "dynamic_team_limit"
 var _room := 0
 var _local_limit := 8
+const DEFAULT_LIMITS := [4, 6, 10]
+var map_limits := DEFAULT_LIMITS
 var _seats: Script
 var _config: String
 var _last_slots := 0
@@ -28,7 +30,16 @@ func early(core) -> void:
 	var colours := load(colour_file) as Script
 	if colours != null:
 		colours.take_over_path(COLOUR)
+	var opening = load(core.dir_of(ID).path_join("start_base.gd"))
+	var path := "res://scripts/logistics/start_base.gd"
+	opening.loader = core
+	opening.supply_path = core.dir_of(ID).path_join("opening_supply.gd")
+	opening.take_over_path(path)
 	var why: String = core.override(ID, MATCH_SEATS, core.dir_of(ID).path_join("match_seats.gd"), USERS)
+	opening.take_over_path(path + ".aside")
+	opening.real = load(path)
+	opening.real.take_over_path(path + ".original")
+	opening.take_over_path(path)
 	if why != "":
 		core.problem(ID, "not working: " + why)
 	if colours != null:
@@ -59,6 +70,18 @@ func _reload_limit() -> void:
 			value = team.get("max_size")
 	if (value is float or value is int) and value >= 3 and value <= _seats.MOST_SEATS and value == int(value):
 		_local_limit = int(value)
+		var settings = json.data.get("map", {})
+		var limits := []
+		if settings is Dictionary:
+			for tier in ["small", "medium", "large"]:
+				var cap = settings.get(tier + "_max_team_size", DEFAULT_LIMITS[limits.size()])
+				if not (cap is float or cap is int) or cap < 3 or cap > _seats.MOST_SEATS or cap != int(cap):
+					break
+				limits.append(int(cap))
+		if limits.size() == 3:
+			map_limits = limits
+		else:
+			_core.say(ID, "Invalid map limits; keeping %s" % [map_limits])
 	else:
 		_core.say(ID, "Invalid team.max_size (3..%d); keeping %d" % [_seats.MOST_SEATS, _local_limit])
 	_seats.configure(_local_limit)
@@ -91,6 +114,7 @@ func _process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = 0.25
+	_check_hqs(get_node_or_null("/root/Main"))
 	var lobby = load(NET_LOBBY).get("i")
 	if lobby != null and is_instance_valid(lobby):
 		_fit(lobby, "front_lobby.gd")
@@ -225,6 +249,44 @@ func watch(lobby, session) -> void:
 
 const ECONOMY := "res://scripts/logistics/campaign_economy.gd"
 var _war = null                    # weak: the war whose economy has been looked at
+var _checked_supply := 0
+
+# Check the actual starting roster, not the lobby capacity. Never move an
+# existing HQ: its supply road, digger and garrison already reference it.
+func _check_hqs(game) -> void:
+	if game == null or not is_instance_valid(game.supply):
+		return
+	var supply = game.supply
+	if supply.get_instance_id() == _checked_supply or supply.fobs.is_empty():
+		return
+	var session = load(NET).get("session")
+	if session == null or session.side_forces.size() < 2:
+		return
+	_checked_supply = supply.get_instance_id()
+	if session.side_forces.max() <= 3 or game.get("campaign") != null:
+		return
+	var counts := [0, 0]
+	for base in supply.fobs:
+		if base.team in [0, 1]:
+			counts[base.team] += 1
+	var expected := [session.side_forces[0], session.side_forces[1]]
+	_core.say(ID, "Starting HQs: %s expected %s" % [counts, expected])
+	if counts[0] >= expected[0] and counts[1] >= expected[1]:
+		return
+	var message := "Missing starting HQs: %d/%d West, %d/%d East. Restart with another map or fewer players." % [counts[0], expected[0], counts[1], expected[1]]
+	_core.say(ID, message)
+	if _core._in_window and DisplayServer.get_name() != "headless":
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		var warning := Label.new()
+		warning.text = message
+		warning.add_theme_color_override("font_color", Color.ORANGE)
+		warning.add_theme_constant_override("outline_size", 5)
+		layer.add_child(warning)
+		add_child(layer)
+		warning.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		warning.position.y = 48
+		get_tree().create_timer(20).timeout.connect(layer.queue_free)
 
 ## Called every frame, so that a Frontlines war with four armies or more on a side is fitted before anything in it is counted.
 func fit_war(game) -> void:
