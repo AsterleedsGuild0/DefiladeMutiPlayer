@@ -30,16 +30,7 @@ func early(core) -> void:
 	var colours := load(colour_file) as Script
 	if colours != null:
 		colours.take_over_path(COLOUR)
-	var opening = load(core.dir_of(ID).path_join("start_base.gd"))
-	var path := "res://scripts/logistics/start_base.gd"
-	opening.loader = core
-	opening.supply_path = core.dir_of(ID).path_join("opening_supply.gd")
-	opening.take_over_path(path)
 	var why: String = core.override(ID, MATCH_SEATS, core.dir_of(ID).path_join("match_seats.gd"), USERS)
-	opening.take_over_path(path + ".aside")
-	opening.real = load(path)
-	opening.real.take_over_path(path + ".original")
-	opening.take_over_path(path)
 	if why != "":
 		core.problem(ID, "not working: " + why)
 	if colours != null:
@@ -265,11 +256,15 @@ func _check_hqs(game) -> void:
 	_checked_supply = supply.get_instance_id()
 	if session.side_forces.max() <= 3 or game.get("campaign") != null:
 		return
+	var expected := [session.side_forces[0], session.side_forces[1]]
+	# Leave StartBase and its cached references intact. Only repair after lay() returns.
+	if supply.fobs.size() < expected[0] + expected[1]:
+		var opening = load(_core.dir_of(ID).path_join("start_base.gd"))
+		opening.repair(game, expected, _core)
 	var counts := [0, 0]
 	for base in supply.fobs:
 		if base.team in [0, 1]:
 			counts[base.team] += 1
-	var expected := [session.side_forces[0], session.side_forces[1]]
 	_core.say(ID, "Starting HQs: %s expected %s" % [counts, expected])
 	if counts[0] >= expected[0] and counts[1] >= expected[1]:
 		return

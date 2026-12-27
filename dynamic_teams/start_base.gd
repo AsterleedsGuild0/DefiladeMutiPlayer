@@ -1,38 +1,11 @@
 extends RefCounted
 
-static var real
-static var loader
-static var supply_path: String
-
-static func enabled() -> bool:
-	return real.enabled()
-
-static func wanted(g) -> bool:
-	return real.wanted(g)
-
-static func intro_at(g, at: Vector3) -> Vector3:
-	return real.intro_at(g, at)
-
-static func stand(g, team: int, force: int) -> Vector3:
-	return real.stand(g, team, force)
-
-static func forward(g, team: int) -> Vector3:
-	return real.forward(g, team)
-
-static func lay(g) -> void:
-	var first_vehicle: int = g.vehicles.size()
-	real.lay(g)
-	var session = load("res://scripts/core/net.gd").get("session")
-	if session == null or session.side_forces.size() < 2 or session.side_forces.max() <= 3 or g.campaign != null:
-		return
+static func repair(g, roster: Array, loader) -> void:
 	var net = g.supply
-	var roster: Array = [session.side_forces[0], session.side_forces[1]]
-	if net.fobs.size() >= roster[0] + roster[1]:
-		return
+	var supply_path: String = loader.dir_of("dynamic_teams").path_join("opening_supply.gd")
 	# AI HQs may have force -1. Their initial diggers retain the army IDs.
 	var present := [{}, {}]
-	for i in range(first_vehicle, g.vehicles.size()):
-		var v = g.vehicles[i]
+	for v in g.vehicles:
 		if v.team in [0, 1]:
 			present[v.team][v.force] = true
 	loader.say("dynamic_teams", "Opening: %d HQs before retries" % net.fobs.size())
@@ -47,10 +20,11 @@ static func lay(g) -> void:
 			continue
 		for army in roster[side]:
 			if not present[side].has(army):
-				_retry(g, net, side, army, roster[side])
+				_retry(g, net, side, army, roster[side], loader)
 				net.opening_gap = 0.0
 
-static func _retry(g, net, side: int, army: int, total: int) -> void:
+static func _retry(g, net, side: int, army: int, total: int, loader) -> void:
+	var real = load("res://scripts/logistics/start_base.gd")
 	var before: int = net.fobs.size()
 	var normal: float = net.own_spacing()
 	for gap in [normal, 160.0, 140.0, 120.0]:
