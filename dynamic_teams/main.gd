@@ -100,7 +100,14 @@ func _sync_room(lobby) -> void:
 func _process(delta: float) -> void:
 	if not _core._in_window:
 		make_room()
-	fit_war(get_node_or_null("/root/Main"))
+	var game = get_node_or_null("/root/Main")
+	fit_war(game)
+	if game != null and game.net_game != null and game.net_game.command != null:
+		var command = game.net_game.command
+		if command.get_instance_id() != _command_id:
+			_command_id = command.get_instance_id()
+			if not _fit(command, "army_orders.gd"):
+				_core.problem(ID, "Cannot check multiplayer army ownership")
 	_left -= delta
 	if _left > 0.0:
 		return
@@ -241,6 +248,7 @@ func watch(lobby, session) -> void:
 const ECONOMY := "res://scripts/logistics/campaign_economy.gd"
 var _war = null                    # weak: the war whose economy has been looked at
 var _checked_supply := 0
+var _command_id := 0
 
 # Check the actual starting roster, not the lobby capacity. Never move an
 # existing HQ: its supply road, digger and garrison already reference it.
