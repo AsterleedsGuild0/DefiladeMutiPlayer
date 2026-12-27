@@ -54,15 +54,22 @@ func _apply_state(cl, st: Dictionary, from: int) -> String:
 	var why := super._apply_state(cl, st, from)
 	if why != "" or _army < 0:
 		return why
-	for vehicle in cl.selected_vehicles:
-		if not _owned(vehicle):
-			return "FOREIGN"
-	for vehicle in cl._dropping:
-		if not _owned(vehicle):
-			return "FOREIGN"
-	for squad in cl.net_held:
-		if not cl._mine(squad):
-			return "FOREIGN"
-	if not _owned(cl.selected_fob) or not _owned(cl.selected_facility) or not _owned(cl._op_base):
-		return "FOREIGN"
+	# The client sends the entire selection with every order. Discard stale
+	# references individually, not the valid actors in the same command.
+	_keep_owned(cl.selected_vehicles)
+	_keep_owned(cl._dropping)
+	for i in range(cl.net_held.size() - 1, -1, -1):
+		if not cl._mine(cl.net_held[i]):
+			cl.net_held.remove_at(i)
+	if not _owned(cl.selected_fob):
+		cl.selected_fob = null
+	if not _owned(cl.selected_facility):
+		cl.selected_facility = null
+	if not _owned(cl._op_base):
+		cl._op_base = null
 	return ""
+
+func _keep_owned(vehicles: Array) -> void:
+	for i in range(vehicles.size() - 1, -1, -1):
+		if not _owned(vehicles[i]):
+			vehicles.remove_at(i)

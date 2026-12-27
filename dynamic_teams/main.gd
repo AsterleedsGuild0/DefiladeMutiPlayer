@@ -10,7 +10,7 @@ var _config: String
 var _last_slots := 0
 var _scroll_positions := [0, 0]
 var _last_layout := 0
-var _lists: Array[ScrollContainer] = []
+var _layout_pending := false
 const MATCH_SEATS := "res://scripts/core/match_seats.gd"
 const USERS := ["res://scripts/core/net_lobby.gd", "res://scripts/ui/lobby_page.gd", "res://scripts/ui/seats_page.gd", "res://scripts/core/game.gd"]
 
@@ -97,6 +97,25 @@ func _sync_room(lobby) -> void:
 		_seats.configure(remote)
 
 
+func _ready() -> void:
+	if _core._in_window:
+		get_tree().node_added.connect(_on_list_added)
+
+
+# LobbyPage replaces the seat panels on every refresh. Coalesce both columns
+# during construction, before the containers are drawn at their full height.
+func _on_list_added(node: Node) -> void:
+	if _layout_pending or not node is VBoxContainer or not node.get_parent() is MarginContainer:
+		return
+	var game = get_node_or_null("/root/Main")
+	if game == null or game.tester_menu == null:
+		return
+	var page = game.tester_menu._lobby_page
+	if is_instance_valid(page) and page.is_ancestor_of(node):
+		_layout_pending = true
+		_fit_lists.call_deferred(page)
+
+
 func _process(delta: float) -> void:
 	if not _core._in_window:
 		make_room()
@@ -118,25 +137,23 @@ func _process(delta: float) -> void:
 		_fit(lobby, "front_lobby.gd")
 		_sync_room(lobby)
 		watch(lobby, load(NET).get("session"))
-		if _core._in_window and lobby.in_lobby():
-			_fit_lists(big_side(lobby))
 
 
 # Preserve the game's seat controls and callbacks. The lobby rebuilds its
 # panels when a player changes seats, so keep the offset for each side.
-func _fit_lists(size: int) -> void:
+func _fit_lists(page) -> void:
+	_layout_pending = false
+	if not is_instance_valid(page) or not page.is_inside_tree():
+		return
+	var lobby = load(NET_LOBBY).get("i")
+	if not is_instance_valid(lobby) or not lobby.in_lobby():
+		return
+	var size := big_side(lobby)
 	if size != _last_layout:
 		_last_layout = size
 		_scroll_positions.fill(0)
-	if size <= 5 or (_lists.size() == 2 and is_instance_valid(_lists[0]) and is_instance_valid(_lists[1])):
+	if size <= 5:
 		return
-	var game = get_node_or_null("/root/Main")
-	if game == null or game.tester_menu == null:
-		return
-	var page = game.tester_menu._lobby_page
-	if not is_instance_valid(page) or not page.is_visible_in_tree():
-		return
-	_lists.clear()
 	var side := 0
 	for list in page.find_children("*", "VBoxContainer", true, false):
 		if not list.get_parent() is MarginContainer or list.get_child_count() < size:
@@ -153,7 +170,6 @@ func _fit_lists(size: int) -> void:
 		scroll.custom_minimum_size = Vector2(first.custom_minimum_size.x, row_height * 5.5)
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		panel.add_child(scroll)
-		_lists.append(scroll)
 		list.reparent(scroll, false)
 		_restore_scroll(scroll, side)
 		side += 1
@@ -162,16 +178,18 @@ func _fit_lists(size: int) -> void:
 
 
 func _restore_scroll(scroll: ScrollContainer, side: int) -> void:
-	# The scroll range is zero until the enclosing containers finish sorting.
-	await get_tree().process_frame
-	if not is_instance_valid(scroll) or not scroll.is_inside_tree():
+	var bar := scroll.get_v_scroll_bar()
+	# The two columns finish layout independently. An early assignment
+	# would be clamped to zero while the content still fits the panel.
+	if bar.page <= 0 or bar.max_value <= bar.page:
+		scroll.sort_children.connect(_restore_scroll.bind(scroll, side), CONNECT_ONE_SHOT)
 		return
 	scroll.scroll_vertical = _scroll_positions[side]
-	scroll.get_v_scroll_bar().value_changed.connect(_remember_scroll.bind(side, scroll))
+	bar.value_changed.connect(_remember_scroll.bind(side, scroll))
 
 
 func _remember_scroll(value: float, side: int, scroll: ScrollContainer) -> void:
-	if scroll.is_visible_in_tree() and scroll.get_v_scroll_bar().max_value > scroll.size.y:
+	if scroll.is_visible_in_tree() and scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page:
 		_scroll_positions[side] = int(value)
 
 
@@ -262,7 +280,7 @@ func _check_hqs(game) -> void:
 	if session == null or session.side_forces.size() < 2:
 		return
 	_checked_supply = supply.get_instance_id()
-	if session.side_forces.max() <= 3 or game.get("campaign") != null:
+	if load(NET).is_client() or session.side_forces.max() <= 3 or game.get("campaign") != null:
 		return
 	var expected := [session.side_forces[0], session.side_forces[1]]
 	# Leave StartBase and its cached references intact. Only repair after lay() returns.

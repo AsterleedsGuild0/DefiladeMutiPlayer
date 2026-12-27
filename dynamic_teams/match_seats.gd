@@ -22,7 +22,6 @@ static func configure(n: int) -> void:
 	LAYOUTS.append_array([Vector2i(3, 1), Vector2i(3, 2), Vector2i(6, 1)])
 
 static var real                    # the game's own script, set by the core
-static var generals := {}          # side -> army -> its general, in a match with four or more armies on a side
 static var RTS_SEAT                # a constant in the original, filled in by the core
 # The game's own switches live in its own script. Both sides have to see the same value.
 static var on:
@@ -69,8 +68,6 @@ static func seat_name(side: int, place: int) -> String:
 	return real.seat_name(side, place)
 
 static func seat_side(seat: String) -> int:
-	if not generals.is_empty():
-		_keep_generals()
 	return real.seat_side(seat)
 
 static func seat_place(seat: String) -> int:
@@ -158,24 +155,15 @@ static func nobody_word(b: Dictionary, side_names = null) -> String:
 
 static func seat_session(s, b: Dictionary, my_seat: String) -> void:
 	real.seat_session(s, b, my_seat)
-	generals = {}
-	if b.get("forces", [0]).max() > 3:
-		for seat in b.get("bots", {}):
-			generals.get_or_add(seat_side(seat), {})[b.place[seat]] = b.bots[seat]
-
-## While a match starts, rts_seat.gd's `read` writes down which general plays which army, and leaves out those past the third.
-## It asks `seat_side` about each seat as it goes, and makes the generals right after, so that is where the missing ones go in.
-static func _keep_generals() -> void:
-	var noted: Dictionary = RTS_SEAT.bots
-	if generals.is_empty() or noted.is_empty():
-		return
-	for side in generals:
-		for place in generals[side]:
-			if place > 2 and noted.has(side) and not noted[side].has(place):
-				noted[side][place] = generals[side][place]
+	# RtsSeat.read uses seat_place directly, including armies beyond the third.
+	s.seat_place = b.place.duplicate()
 
 static func seat_offline(g) -> void:
 	real.seat_offline(g)
+	# The original skips live peers and pre-seated split hosts. Never replace
+	# their roster or the force assigned in WELCOME with an offline w1.
+	if not real._stood_in:
+		return
 	# The original seats at most three a side here, so more are seated once more, by our own book.
 	var cfg = g.cfg
 	if cfg == null:
@@ -185,7 +173,10 @@ static func seat_offline(g) -> void:
 		return
 	var session = load("res://scripts/core/net.gd").get("session")
 	if session != null:
-		seat_session(session, book(2, k, {"w1": 1}, cfg.seat_fill, cfg.seat_bots, not cfg.seat_bots.is_empty()), "w1")
+		var mine: String = "w1" if session.my_team == 0 else ""
+		var people := {"w1": 1} if mine != "" else {}
+		seat_session(session, book(2, k, people, cfg.seat_fill, cfg.seat_bots, not cfg.seat_bots.is_empty()), mine)
+		real._stood_in = true
 
 static func general_holds(g, team: int, force: int) -> bool:
 	return real.general_holds(g, team, force)
