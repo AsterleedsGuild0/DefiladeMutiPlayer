@@ -4,7 +4,7 @@
 
 ## 下载与安装
 
-[下载完整 ZIP（GitHub Releases）](https://github.com/azmiao/DefiladeMutiPlayer/releases/latest)。在 **Assets** 中选择 `DefiladeMultiPlayer-v版本号.zip`，不要下载 `Source code`。已包含 DFL 加载器，无需 Git、PowerShell 或 DefiladeSE。
+[下载完整 ZIP（GitHub Releases）](https://github.com/AsterleedsGuild0/DefiladeMutiPlayer/releases/latest)。在 **Assets** 中选择 `DefiladeMultiPlayer-v版本号.zip`，不要下载 `Source code`。已包含 DFL 加载器，无需 Git、PowerShell 或 DefiladeSE。
 
 适配 Windows Steam v0.1.277（Build 27690032）。4v4 及以上房间的所有玩家都需要安装相同版本。
 
@@ -18,7 +18,7 @@
 ### 可选：从源码安装（需要 Git）
 
 ```powershell
-git clone https://github.com/azmiao/DefiladeMutiPlayer.git
+git clone https://github.com/AsterleedsGuild0/DefiladeMutiPlayer.git
 cd DefiladeMutiPlayer
 $game = 'E:\SteamLibrary\steamapps\common\Defilade'
 .\install.ps1 -Game $game
