@@ -36,6 +36,14 @@
 
 开发者可用 Git 和 PowerShell 7 在仓库根目录运行 `pwsh -File .\package.ps1`，生成带加载器的 ZIP 并输出 SHA-256。
 
+## 可选战报插件（实验性）
+
+Battle Reports 单独打包，不在 Dynamic Teams 的安装包里。需要 PowerShell 7 和 Node.js。运行 `pwsh -File .\battle_reports\package.ps1`，关闭游戏后将 `battle_reports/archive/BattleReports-v*.zip` 内的 `dfl` 文件夹和 `BattleReports.html` 放到已有 DFL API 2 的游戏根目录。不要替换加载器或原有插件。
+
+房主和希望接收战报的成员各自安装。插件默认通过游戏会话同步战斗事件，昵称由各端的本地名册补充。只想本机记录时，在 `dfl/plugins/battle_reports` 新建空文件 `LOCAL_ONLY`，重启游戏。放入空文件 `OFF` 可停用插件。Steam 多机同步仍待实测。
+
+战后等几秒再退房，双击 `BattleReports.html`，从 `%APPDATA%\Godot\app_userdata\Defilade\battle_reports\rounds` 选择本局的 `host` 或 `received` 文件。没有收到完整结算时，请房主导出战报。导出的 HTML 可能包含玩家昵称，分享前请先确认。
+
 ## 许可
 
 MIT。基于 [T Defilade Mods 的 four_v_four](https://github.com/Tr-st-n/T-Defilade-Mods/tree/1e32ee15feaec4dc143664135f4a7bb984679136/packages/4v4) 改编，保留原作者版权与许可。不包含游戏本体。
