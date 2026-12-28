@@ -19,7 +19,7 @@ try {
     Copy-Item "$files/dfl/*", "$PSScriptRoot/dynamic_teams.json" "$stage/dfl"
     Copy-Item "$PSScriptRoot/dynamic_teams/*.gd", "$PSScriptRoot/dynamic_teams/plugin.json" "$stage/dfl/plugins/dynamic_teams"
     $readme = Get-Content "$PSScriptRoot/README.md" -Raw
-    $readme -replace '(?s)### 可选：.*?(?=## 房主)|## 构建发布包.*?(?=## 许可)', '' |
+    $readme -replace '(?s)## 构建发布包.*?(?=## 许可)', '' |
         Set-Content "$stage/安装说明.txt" -Encoding utf8BOM
     [IO.Compression.ZipFile]::CreateFromDirectory($stage, "$tmp/output.zip")
     Move-Item "$tmp/output.zip" $zip -Force

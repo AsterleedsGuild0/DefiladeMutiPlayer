@@ -11,6 +11,7 @@ var _last_slots := 0
 var _scroll_positions := [0, 0]
 var _last_layout := 0
 var _layout_pending := false
+var _page_offset := 0
 const MATCH_SEATS := "res://scripts/core/match_seats.gd"
 const USERS := ["res://scripts/core/net_lobby.gd", "res://scripts/ui/lobby_page.gd", "res://scripts/ui/seats_page.gd", "res://scripts/core/game.gd"]
 
@@ -82,6 +83,7 @@ func _sync_room(lobby) -> void:
 	var room: int = lobby.lobby if lobby.in_lobby() else 0
 	if room != _room:
 		_room = room
+		_page_offset = 0
 		_scroll_positions.fill(0)
 		_seats.configure(_local_limit)
 		if room != 0 and lobby.i_am_owner():
@@ -152,6 +154,15 @@ func _fit_lists(page) -> void:
 	if size != _last_layout:
 		_last_layout = size
 		_scroll_positions.fill(0)
+	if not lobby.rts() and not lobby.front_game():
+		return
+	if _page_offset > 0:
+		var outer: ScrollContainer = page.find_children("*", "ScrollContainer", false, false)[0]
+		outer.sort_children.connect(_restore_page.bind(outer, _page_offset), CONNECT_ONE_SHOT)
+		outer.queue_sort()
+		_page_offset = 0
+	if lobby.i_am_owner():
+		_bind_arrows(page, lobby)
 	if size <= 5:
 		return
 	var side := 0
@@ -161,20 +172,84 @@ func _fit_lists(page) -> void:
 		var first = list.get_child(0)
 		if not first is Button or not list.get_child(size - 1) is Button:
 			continue
-		var panel = list.get_parent()
+		# Keep the original column and its bot selector stationary. Only
+		# the seat buttons belong to the scrolling viewport.
 		var scroll := ScrollContainer.new()
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-		scroll.follow_focus = true
-		var row_height: float = first.get_combined_minimum_size().y + list.get_theme_constant("separation")
-		scroll.custom_minimum_size = Vector2(first.custom_minimum_size.x, row_height * 5.5)
-		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		panel.add_child(scroll)
-		list.reparent(scroll, false)
+		var seats := VBoxContainer.new()
+		var gap: int = list.get_theme_constant("separation")
+		seats.add_theme_constant_override("separation", gap)
+		seats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var height: float = first.get_combined_minimum_size().y
+		scroll.custom_minimum_size = Vector2(first.custom_minimum_size.x, height * 5 + gap * 4)
+		scroll.add_child(seats)
+		for i in size:
+			list.get_child(0).reparent(seats, false)
+		list.add_child(scroll)
+		list.move_child(scroll, 0)
 		_restore_scroll(scroll, side)
 		side += 1
 		if side == 2:
 			break
+
+
+# The game's two arrow buttons both forward to the same forward-only
+# callback. Keep the row itself intact, including keyboard activation.
+func _bind_arrows(page, lobby) -> void:
+	var side := 0
+	for row in page.find_children("*", "Button", true, false):
+		var team: bool = row.text == "Teams"
+		if not team and row.text != "Bots on this side":
+			continue
+		for arrow in row.get_children():
+			if not arrow is Button or arrow.text not in ["‹", "›"]:
+				continue
+			for connection in arrow.pressed.get_connections():
+				if connection.callable.get_method() == &"_press":
+					arrow.pressed.disconnect(connection.callable)
+					var direction := -1 if arrow.text == "‹" else 1
+					arrow.pressed.connect(_adjust.bind(page, lobby, -1 if team else side, direction))
+		if not team:
+			side += 1
+
+
+func _adjust(page, lobby, side: int, direction: int) -> void:
+	if not lobby.in_lobby() or not lobby.i_am_owner():
+		return
+	var outer: ScrollContainer = page.find_children("*", "ScrollContainer", false, false)[0]
+	_page_offset = outer.scroll_vertical
+	var rules = load(RTS_LOBBY)
+	if side < 0:
+		if lobby.rts():
+			var layouts: Array = _seats.LAYOUTS
+			var index := layouts.find(rules.layout(lobby))
+			rules.set_layout(lobby, layouts[posmod(index + direction, layouts.size())])
+		elif lobby.front_game():
+			var n: int = 2 + posmod(lobby.front_seats() - 2 + direction, _seats.limit - 1)
+			lobby.link.set_lobby_data(lobby.lobby, lobby.KEY_FRONT_SEATS, str(n))
+			lobby.fit_members()
+			page.rebuild()
+		return
+	var bots = rules if lobby.rts() else lobby.FRONT_BOTS
+	if direction > 0:
+		bots.step_bots(lobby, side)
+		return
+	# Native additions fill from the last free seat towards the first.
+	var picks = bots.bots(lobby)
+	for seat in lobby.seats_now():
+		if lobby.side_of(seat) == side and seat in picks:
+			picks.erase(seat)
+			if lobby.rts():
+				bots._put_bots(lobby, picks)
+			else:
+				bots._put(lobby, picks)
+			lobby.fit_members()
+			return
+
+
+func _restore_page(outer: ScrollContainer, offset: int) -> void:
+	outer.scroll_vertical = offset
 
 
 func _restore_scroll(scroll: ScrollContainer, side: int) -> void:

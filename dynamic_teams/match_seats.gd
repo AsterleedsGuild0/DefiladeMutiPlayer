@@ -16,8 +16,8 @@ static var MOST := Vector2i(2, limit)
 static func configure(n: int) -> void:
 	limit = n
 	MOST = Vector2i(2, n)
-	LAYOUTS.assign([Vector2i(2, 2), Vector2i(2, 1)])
-	for k in range(3, n + 1):
+	LAYOUTS.clear()
+	for k in range(1, n + 1):
 		LAYOUTS.append(Vector2i(2, k))
 	LAYOUTS.append_array([Vector2i(3, 1), Vector2i(3, 2), Vector2i(6, 1)])
 
