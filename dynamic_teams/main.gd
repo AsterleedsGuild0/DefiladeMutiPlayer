@@ -390,19 +390,61 @@ func fit_war(game) -> void:
 	var war = campaign.get("war") if campaign != null else null
 	if war == null or _war != null and _war.get_ref() == war:
 		return
-	_war = weakref(war)
 	var session = load(NET).get("session")
-	if session == null or session.side_forces.max() < 4:
+	if session == null or session.side_forces.size() != 2 or session.side_forces.max() < 4:
 		return
-	for system in war.systems:
-		if system.get_script() != null and system.get_script().resource_path == ECONOMY:
-			if _fit(system, "front_economy.gd"):
-				system.open_more()
-				for force in range(3, session.side_forces.max()):
-					_kit_for(war, system, force)
+	var economy = war.system("economy")
+	if economy == null or economy.get_script().resource_path != ECONOMY:
+		return
+	var front: bool = economy.onemap() and not game.cfg.front_defend
+	if front and not is_instance_valid(game.supply):
+		return
+	_war = weakref(war)
+	if not _fit(economy, "front_economy.gd"):
+		_core.problem(ID, "Frontlines economy could not be fitted")
+		return
+	economy.open_more(front)
+	for force in range(3, session.side_forces.max()):
+		_kit_for(war, economy, force)
+	if not front or load(NET).is_client():
+		return
+	if session.side_forces[0] != session.side_forces[1]:
+		if _fit(game.supply, "front_supply.gd"):
+			game.supply.shares = economy.shares
+			economy.deliveries = weakref(game.supply)
+		else:
+			_core.problem(ID, "Cannot balance shared Frontlines deliveries")
+	_start_bots(war, economy, session)
+
+
+func _start_bots(war, economy, session) -> void:
+	var deployed := [{}, {}]
+	for unit in war.units:
+		if unit.force >= 0:
+			deployed[unit.side][unit.force] = true
+	var zones = war.system("frontzones")
+	for side in 2:
+		var total: int = session.side_forces[side]
+		var mask: int = session.ai_forces[side] if side < session.ai_forces.size() else 0
+		var controllers := 0
+		if mask != 0 and war.ai_buys(side):
+			var commander = war.commanders[side]
+			if _fit(commander, "front_commander.gd"):
+				commander.assign_bots(mask, total)
+				controllers = commander.armies.size()
+				economy.managed[side] = controllers > 0
 			else:
-				push_warning("[dynamic_teams] Frontlines economy could not be fitted")
-			return
+				_core.problem(ID, "Cannot assign Frontlines BOT commanders")
+		_core.say(ID, "Frontlines side %d: armies %d/%d, AI mask %d, BOT controllers %d, regional generals %d, supply %.2f, manpower %.2f, shared income x%.3f" % [
+			side, deployed[side].size(), total, mask, controllers, war.commanders[side].names.size(),
+			economy.amount(side, "supply", 0), economy.amount(side, "manpower", 0), economy.shares[side]])
+	if not economy.managed.has(true):
+		return
+	if zones != null and not _fit(zones, "front_zones.gd"):
+		_core.problem(ID, "Cannot assign Frontlines BOT construction")
+	var reserve = war.system("frontreserve")
+	if reserve != null and not _fit(reserve, "front_reserve.gd"):
+		_core.problem(ID, "Cannot assign Frontlines BOT deployments")
 
 
 ## The game gives each army its first vehicles, up to the third. This has it give the first army's again for each army past
