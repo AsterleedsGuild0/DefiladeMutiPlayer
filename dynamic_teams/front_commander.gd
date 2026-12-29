@@ -56,7 +56,8 @@ func _recruit(bot: BotArmy, eco) -> void:
 	for job in eco.queue[side]:
 		if job.force == bot.force:
 			return
-	var available: float = eco.amount(side, "supply", bot.force) - building_budget(bot.force)
+	var supply: float = eco.amount(side, "supply", bot.force)
+	var available := supply - building_budget(bot.force)
 	var book = BOOK.i()
 	var best := -1
 	var score := -INF
@@ -74,13 +75,21 @@ func _recruit(bot: BotArmy, eco) -> void:
 		var d: Dictionary = book.unit(di)
 		if not d.has("cost") or not BOOK.side_may(d, side) or not eco.in_war(war, d):
 			continue
-		if available < d.cost.get("supply", 0.0):
+		# A delayed build must not prevent the army replacing its last squad.
+		if available < d.cost.get("supply", 0.0) and not (role == K.RIFLES and not bot.counts.has(role)):
 			continue
 		if eco.can_pay(side, d.cost, bot.force) and eco.room(side, d, bot.force):
 			best = di
 			score = priority
 	if best >= 0 and war.order(side, "train", {"def": book.unit(best).id}) == "":
 		bot.recruited += 1
+
+# Only start a site if the army can still afford an infantry squad.
+func can_build(force: int, supply: float, cost: float) -> bool:
+	if supply < cost or building_budget(force) > 0.0:
+		return false
+	var di := _buy_def(K.RIFLES)
+	return di >= 0 and supply >= cost + BOOK.i().unit(di).cost.get("supply", 0.0)
 
 # Convoys are paid on departure, not when the site is chosen. Don't spend
 # the next shipment's money on recruits while the first truck is en route.

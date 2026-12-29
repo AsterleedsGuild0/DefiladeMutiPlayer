@@ -21,7 +21,7 @@ func _ai_build(side: int) -> void:
 		if have(side) >= limit():
 			break
 		var bot = bots[(first[side] + offset) % bots.size()]
-		if economy.amount(side, "supply", bot.force) < cost + commander.building_budget(bot.force):
+		if not commander.can_build(bot.force, economy.amount(side, "supply", bot.force), cost):
 			continue
 		UNIT.ordering_force = bot.force
 		var start: int = bot.objective if bot.objective >= 0 else bot.force
