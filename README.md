@@ -2,17 +2,14 @@
 
 想和好友玩 **4v4、5v5 或 8v8**？这个非官方 MOD 可以扩大《Defilade》前线和 RTS 遭遇战的私人房间，也能用机器人（BOT）补足人数。默认每队最多 8 人，房主可以改成 10 人。
 
-**[下载最新版安装包](https://github.com/AsterleedsGuild0/DefiladeMutiPlayer/releases/latest)** · v1.2.0 支持 Windows Steam 版 v0.1.281（Build 27745943）。4v4 及以上请所有玩家安装同一版本，通过好友邀请加入。
-
-**游戏更新后**：默认允许 DFL 在未验证的游戏版本上加载所有插件，不保证新版兼容。若更新后出现异常，关闭游戏，删除 `dfl/ANY_VERSION` 即可恢复游戏版本校验。再次安装或覆盖更新本 MOD 会重新启用该开关。联机仍会检查 MOD 版本和文件是否一致。
+**[下载纯插件包](https://github.com/AsterleedsGuild0/DefiladeMutiPlayer/releases)** · [含 DFL 的整合包](https://github.com/AsterleedsGuild0/DefiladeBundle/releases) · v1.2.1 适配 Windows Steam 版 v0.1.281（Build 27745943）。4v4 及以上请所有玩家安装同一版本，通过好友邀请加入。
 
 ## 首次安装
 
-1. 在下载页的 **Assets** 中下载 `DefiladeMultiPlayer-v版本号.zip`，不要选 `Source code`。安装包已含 DFL 加载器，无需另装 DefiladeSE。
+1. 从 v1.2.1 起，`DefiladeMultiPlayer-v版本号.zip` 不含加载器。请先安装适配游戏版本的 [DFL API 2](https://github.com/Tr-st-n/T-Defilade-Mods)，或直接使用整合包，不用重复安装。
 2. 关闭游戏。在 Steam 库右键 Defilade → 管理 → 浏览本地文件，找到 `Defilade.exe`。
-3. 将同目录的 `libgodotsteam.windows.template_release.x86_64.dll` 重命名为 `libgodotsteam.beforedfl.dll`。这是原版备份，请保留。**如果已有备份或 `dfl` 文件夹，请勿覆盖，先看下方更新说明。**
-4. 解压安装包，把里面的 `dfl` 文件夹和 `libgodotsteam.windows.template_release.x86_64.dll` 放到 `Defilade.exe` 旁边，不要放进 `mods`。
-5. 从 Steam 启动游戏。主菜单底部出现 `Dynamic Teams` 就说明加载成功。
+3. 将 ZIP 中的 `dfl` 合并到游戏同名目录，确认存在 `dfl/plugins/dynamic_teams/plugin.json` 和 `dfl/dynamic_teams.json`。无需替换 DLL。
+4. 从 Steam 启动游戏。主菜单底部出现 `Dynamic Teams` 就说明加载成功。
 
 ## 和好友开一局
 
@@ -38,13 +35,13 @@
 
 ## 更新与卸载
 
-- **更新本 MOD**：关闭游戏，备份 `dfl/dynamic_teams.json`，用新版 ZIP 中的 `dfl` 文件夹和 DLL 覆盖旧版，再恢复配置。不要再次重命名 DLL。
+- **更新本 MOD**：关闭游戏，只替换 `dfl/plugins/dynamic_teams`，保留 `dfl/dynamic_teams.json` 和加载器。旧版的 `dfl/ANY_VERSION` 仍会允许未验证的游戏版本加载插件，删除该文件可恢复校验。
 - **已有其他 DFL 插件**：不要覆盖已有加载器，也不要同时启用 `four_v_four`。联机提示版本不符时，先确认所有人使用同一份安装包。
-- **卸载**：关闭游戏，移走 `dfl/plugins/dynamic_teams` 和 `dfl/dynamic_teams.json`。如果没有其他 DFL 插件，且确认原版备份完好，再移走 `dfl` 文件夹和安装包提供的 DLL，把备份改回原文件名。Steam 更新后若不确定文件版本，请用 Steam 验证游戏文件完整性。
+- **卸载**：关闭游戏，移走 `dfl/plugins/dynamic_teams` 和 `dfl/dynamic_teams.json`，不要删除其他插件共用的 DFL。
 
 ## 构建发布包
 
-开发者可用 Git 和 PowerShell 7 在仓库根目录运行 `pwsh -File .\package.ps1`，生成带加载器的 ZIP 并输出 SHA-256。
+用 PowerShell 7 在仓库根目录运行 `pwsh -File .\package.ps1`，插件 ZIP 和 `SHA256SUMS.txt` 会写入 `archive/`。见[构建与预发布](RELEASING.md)。
 
 ## 许可
 
