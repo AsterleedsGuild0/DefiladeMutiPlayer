@@ -60,6 +60,7 @@ if (!$owned) {
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
     }
 }
+& "$PSScriptRoot/register-game.ps1" -Loader $root
 New-Item -Type Directory -Force $plugin | Out-Null
 Copy-Item "$PSScriptRoot/dynamic_teams/*" $plugin -Force
 if (!(Test-Path $config)) { Copy-Item "$PSScriptRoot/dynamic_teams.json" $config }

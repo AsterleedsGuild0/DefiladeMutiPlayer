@@ -17,6 +17,7 @@ try {
     New-Item -ItemType Directory "$stage/dfl/plugins/dynamic_teams" -Force | Out-Null
     Copy-Item "$files/$dll", "$PSScriptRoot/LICENSE" $stage
     Copy-Item "$files/dfl/*", "$PSScriptRoot/dynamic_teams.json" "$stage/dfl"
+    & "$PSScriptRoot/register-game.ps1" -Loader "$stage/dfl"
     Copy-Item "$PSScriptRoot/dynamic_teams/*.gd", "$PSScriptRoot/dynamic_teams/plugin.json" "$stage/dfl/plugins/dynamic_teams"
     $readme = Get-Content "$PSScriptRoot/README.md" -Raw
     $readme -replace '(?s)## 构建发布包.*?(?=## 许可)', '' |
