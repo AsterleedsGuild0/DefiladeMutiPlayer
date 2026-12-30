@@ -47,4 +47,4 @@
 
 ## 许可
 
-MIT。基于 [T Defilade Mods 的 four_v_four](https://github.com/Tr-st-n/T-Defilade-Mods/tree/1e32ee15feaec4dc143664135f4a7bb984679136/packages/4v4) 改编，保留原作者版权与许可。不包含游戏本体。
+本插件采用 [MIT 许可](LICENSE)。基于 [T Defilade Mods 的 four_v_four](https://github.com/Tr-st-n/T-Defilade-Mods/tree/1e32ee15feaec4dc143664135f4a7bb984679136/packages/4v4) 改编，保留原作者版权与许可。不包含游戏本体。
