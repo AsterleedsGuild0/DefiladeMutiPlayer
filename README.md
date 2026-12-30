@@ -2,7 +2,9 @@
 
 想和好友玩 **4v4、5v5 或 8v8**？这个非官方 MOD 可以扩大《Defilade》前线和 RTS 遭遇战的私人房间，也能用机器人（BOT）补足人数。默认每队最多 8 人，房主可以改成 10 人。
 
-**[下载纯插件包](https://github.com/AsterleedsGuild0/DefiladeMutiPlayer/releases)** · [含 DFL 的整合包](https://github.com/AsterleedsGuild0/DefiladeBundle/releases) · v1.2.1 适配 Windows Steam 版 v0.1.281（Build 27745943）。4v4 及以上请所有玩家安装同一版本，通过好友邀请加入。
+**[下载纯插件包](https://github.com/AsterleedsGuild0/DefiladeMutiPlayer/releases)** · [含 DFL 的整合包](https://github.com/AsterleedsGuild0/DefiladeBundle/releases) · Windows Steam 版，需 DFL API 2。4v4 及以上请所有玩家安装同一版本，通过好友邀请加入。
+
+游戏更新后，DFL 允许加载时，插件会先检查扩容所需的游戏接口。若主菜单提示 `Team expansion disabled`，请查看 `dfl.log` 中的原因，暂用原版人数。检查通过不代表新版本的联机行为一定不变。
 
 ## 首次安装
 

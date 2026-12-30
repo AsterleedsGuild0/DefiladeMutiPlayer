@@ -8,6 +8,7 @@ const MOST_SIDES := 6
 const MOST_SEATS := 63
 const MOST_PLAYERS := 2 * MOST_SEATS
 static var limit := 8
+static var expanded := true
 static var LAYOUTS: Array[Vector2i] = []
 const FIRST := Vector2i(2, 2)
 const THREE := Vector2i(2, 3)
@@ -36,7 +37,7 @@ static var _stood_in:
 
 
 static func big(lay: Vector2i) -> bool:
-	return lay.x == 2 and lay.y > 3 and lay.y <= MOST_SEATS
+	return expanded and lay.x == 2 and lay.y > 3 and lay.y <= MOST_SEATS
 
 static func valid(sides: int, seats_: int) -> bool:
 	return big(Vector2i(sides, seats_)) or real.valid(sides, seats_)
@@ -63,7 +64,7 @@ static func to_text(lay: Vector2i) -> String:
 	return real.to_text(lay)
 
 static func seat_name(side: int, place: int) -> String:
-	if side in [0, 1] and place >= 3:
+	if expanded and side in [0, 1] and place >= 3:
 		return ("w" if side == 0 else "e") + str(place + 1)
 	return real.seat_name(side, place)
 
@@ -71,7 +72,7 @@ static func seat_side(seat: String) -> int:
 	return real.seat_side(seat)
 
 static func seat_place(seat: String) -> int:
-	if seat.left(1) in ["w", "e"] and seat.substr(1).is_valid_int():
+	if expanded and seat.left(1) in ["w", "e"] and seat.substr(1).is_valid_int():
 		var place := seat.substr(1).to_int() - 1
 		if place >= 3 and place < MOST_SEATS:
 			return place

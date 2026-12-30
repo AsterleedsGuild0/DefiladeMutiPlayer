@@ -22,23 +22,94 @@ const COLOUR := "res://scripts/core/player_colour.gd"
 
 func early(core) -> void:
 	_core = core
-	_config = core.dir_of(ID).path_join("../../dynamic_teams.json").simplify_path()
-	_seats = load(core.dir_of(ID).path_join("match_seats.gd"))
-	_reload_limit()
-	# Loading the game's own colours loads its match_seats.gd too, and the other way round. So our colours hold their place
-	# while the seats are replaced, and then get replaced properly themselves.
-	var colour_file: String = core.dir_of(ID).path_join("player_colour.gd")
+	var folder: String = core.dir_of(ID)
+	_config = folder.path_join("../../dynamic_teams.json").simplify_path()
+	# Do not load game scripts before override: the seat and colour scripts refer
+	# to each other and their users cache the first copy they see.
+	for path in [MATCH_SEATS, COLOUR, NET, RTS_LOBBY, SPLIT, ECONOMY, "res://scripts/core/net_command.gd",
+			"res://scripts/logistics/supply_net.gd", "res://scripts/logistics/front_start.gd"] + USERS:
+		if not ResourceLoader.exists(path):
+			_disable("missing " + path)
+			return
+	if ResourceLoader.has_cached(MATCH_SEATS) or ResourceLoader.has_cached(COLOUR):
+		_disable("seat or colour scripts already in use")
+		return
+	_seats = load(folder.path_join("match_seats.gd"))
+	var colour_file := folder.path_join("player_colour.gd")
 	var colours := load(colour_file) as Script
-	if colours != null:
-		colours.take_over_path(COLOUR)
-	var why: String = core.override(ID, MATCH_SEATS, core.dir_of(ID).path_join("match_seats.gd"), USERS)
+	if _seats == null or not _seats.can_instantiate() or colours == null or not colours.can_instantiate():
+		_disable("cannot load seat or colour scripts")
+		return
+	_seats.configure(3)
+	colours.take_over_path(COLOUR)
+	var why: String = core.override(ID, MATCH_SEATS, folder.path_join("match_seats.gd"), USERS)
+	colours.take_over_path(colour_file)
+	if why == "":
+		why = core.override(ID, COLOUR, colour_file, [])
+	if why == "":
+		why = _check_interfaces(colours, folder)
 	if why != "":
-		core.problem(ID, "not working: " + why)
-	if colours != null:
-		colours.take_over_path(colour_file)
-	why = core.override(ID, COLOUR, colour_file, [])
-	if why != "":
-		core.problem(ID, "the team colours are not working: " + why)
+		# DFL keeps already-resolved references. Keep those limited to native
+		# layouts and restore the original paths for subsequent loads.
+		_seats.expanded = false
+		if _seats.real != null:
+			_seats.real.take_over_path(MATCH_SEATS)
+		if colours.real != null:
+			colours.real.take_over_path(COLOUR)
+		_disable(why)
+		return
+	_reload_limit()
+	core.say(ID, "Multiplayer interfaces ready")
+
+
+func _disable(reason: String) -> void:
+	_core.problem(ID, "Team expansion disabled: " + reason)
+	# During early() DFL has not attached nodes or built its peer manifest yet.
+	# A disabled client must not advertise a matching copy to an expanded host.
+	_core.plugins.erase(ID)
+	queue_free()
+
+
+func _check_interfaces(colours: Script, folder: String) -> String:
+	var checks := [
+		[_seats.real, {"valid": 2, "fit": 2, "book": 6, "seat_session": 3, "seat_name": 2, "seats": 2}, []],
+		[colours.real, {"deal_seats": 3, "dealt": 2, "seat_of": 2, "seat_force": 1}, []],
+		[load(NET), {"host": 3, "is_client": 0}, ["clients", "side_forces", "ai_forces", "max_peers"]],
+		[load(NET_LOBBY), {"can_start": 0, "fit_members": 0, "front_seats": 0, "seats_now": 0,
+			"rts": 0, "front_game": 0, "i_am_owner": 0, "in_lobby": 0}, ["lobby", "link", "seats", "colours"]],
+		[load(RTS_LOBBY), {"layout": 1, "set_layout": 2, "step_bots": 2}, []],
+		[load(SPLIT), {"ensure": 1, "_on_outer_in": 1}, ["active", "_links"]],
+		[load("res://scripts/core/net_command.gd"), {"_host_call": 2, "_args_ok": 3, "_apply_state": 3}, []],
+		[load("res://scripts/logistics/front_start.gd"), {"give": 2}, []],
+		[load(ECONOMY), {"_train": 2, "earn": 4, "cap_of": 2, "order": 3, "publish": 1}, []],
+	]
+	for check in checks:
+		var script := check[0] as Script
+		if script == null or not script.can_instantiate():
+			return "unavailable multiplayer script"
+		var methods: Dictionary = check[1]
+		for method in script.get_script_method_list():
+			var n: int = methods.get(method.name, -1)
+			if n >= method.args.size() - method.default_args.size() and n <= method.args.size():
+				methods.erase(method.name)
+		if not methods.is_empty():
+			return "%s incompatible methods: %s" % [script.resource_path, methods.keys()]
+		var fields: Array = check[2]
+		if not fields.is_empty():
+			for field in script.get_script_property_list():
+				fields.erase(field.name)
+			if not fields.is_empty():
+				return "%s missing fields: %s" % [script.resource_path, fields]
+	if not "session" in load(NET) or not "i" in load(NET_LOBBY) or not "i" in load(SPLIT):
+		return "missing network or lobby singleton"
+	# Compile the actual extensions before allowing anyone to select a large
+	# layout. The engine also checks the signatures of their inherited methods.
+	for file in ["front_lobby", "army_orders", "more_links", "more_room", "front_economy",
+			"front_supply", "front_commander", "front_zones", "front_reserve"]:
+		var extension := load(folder.path_join(file + ".gd")) as Script
+		if extension == null or not extension.can_instantiate():
+			return "incompatible " + file
+	return ""
 
 
 # While this player hosts a lobby for four a side or more: out of the public list, because without this plugin the game
@@ -112,7 +183,7 @@ func _on_list_added(node: Node) -> void:
 	var game = get_node_or_null("/root/Main")
 	if game == null or game.tester_menu == null:
 		return
-	var page = game.tester_menu._lobby_page
+	var page = game.tester_menu.get("_lobby_page")
 	if is_instance_valid(page) and page.is_ancestor_of(node):
 		_layout_pending = true
 		_fit_lists.call_deferred(page)
@@ -157,11 +228,13 @@ func _fit_lists(page) -> void:
 	if not lobby.rts() and not lobby.front_game():
 		return
 	if _page_offset > 0:
-		var outer: ScrollContainer = page.find_children("*", "ScrollContainer", false, false)[0]
-		outer.sort_children.connect(_restore_page.bind(outer, _page_offset), CONNECT_ONE_SHOT)
-		outer.queue_sort()
+		var containers = page.find_children("*", "ScrollContainer", false, false)
+		if not containers.is_empty():
+			var outer: ScrollContainer = containers[0]
+			outer.sort_children.connect(_restore_page.bind(outer, _page_offset), CONNECT_ONE_SHOT)
+			outer.queue_sort()
 		_page_offset = 0
-	if lobby.i_am_owner():
+	if lobby.i_am_owner() and page.has_method("rebuild"):
 		_bind_arrows(page, lobby)
 	if size <= 5:
 		return
@@ -217,8 +290,8 @@ func _bind_arrows(page, lobby) -> void:
 func _adjust(page, lobby, side: int, direction: int) -> void:
 	if not lobby.in_lobby() or not lobby.i_am_owner():
 		return
-	var outer: ScrollContainer = page.find_children("*", "ScrollContainer", false, false)[0]
-	_page_offset = outer.scroll_vertical
+	var containers = page.find_children("*", "ScrollContainer", false, false)
+	_page_offset = containers[0].scroll_vertical if not containers.is_empty() else 0
 	var rules = load(RTS_LOBBY)
 	if side < 0:
 		if lobby.rts():
