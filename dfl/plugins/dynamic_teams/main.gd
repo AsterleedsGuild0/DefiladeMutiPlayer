@@ -8,10 +8,7 @@ var map_limits := DEFAULT_LIMITS
 var _seats: Script
 var _config: String
 var _last_slots := 0
-var _scroll_positions := [0, 0]
-var _last_layout := 0
-var _layout_pending := false
-var _page_offset := 0
+var _arrows_pending := false
 const MATCH_SEATS := "res://scripts/core/match_seats.gd"
 const USERS := ["res://scripts/core/net_lobby.gd", "res://scripts/ui/lobby_page.gd", "res://scripts/ui/seats_page.gd", "res://scripts/core/game.gd"]
 
@@ -154,8 +151,6 @@ func _sync_room(lobby) -> void:
 	var room: int = lobby.lobby if lobby.in_lobby() else 0
 	if room != _room:
 		_room = room
-		_page_offset = 0
-		_scroll_positions.fill(0)
 		_seats.configure(_local_limit)
 		if room != 0 and lobby.i_am_owner():
 			_reload_limit()
@@ -175,18 +170,17 @@ func _ready() -> void:
 		get_tree().node_added.connect(_on_list_added)
 
 
-# LobbyPage replaces the seat panels on every refresh. Coalesce both columns
-# during construction, before the containers are drawn at their full height.
+# LobbyPage replaces the team and bot controls on every refresh.
 func _on_list_added(node: Node) -> void:
-	if _layout_pending or not node is VBoxContainer or not node.get_parent() is MarginContainer:
+	if _arrows_pending or not node is VBoxContainer or not node.get_parent() is MarginContainer:
 		return
 	var game = get_node_or_null("/root/Main")
 	if game == null or game.tester_menu == null:
 		return
 	var page = game.tester_menu.get("_lobby_page")
 	if is_instance_valid(page) and page.is_ancestor_of(node):
-		_layout_pending = true
-		_fit_lists.call_deferred(page)
+		_arrows_pending = true
+		_bind_arrows.call_deferred(page)
 
 
 func _process(delta: float) -> void:
@@ -212,64 +206,15 @@ func _process(delta: float) -> void:
 		watch(lobby, load(NET).get("session"))
 
 
-# Preserve the game's seat controls and callbacks. The lobby rebuilds its
-# panels when a player changes seats, so keep the offset for each side.
-func _fit_lists(page) -> void:
-	_layout_pending = false
-	if not is_instance_valid(page) or not page.is_inside_tree():
+func _bind_arrows(page) -> void:
+	_arrows_pending = false
+	if not is_instance_valid(page) or not page.is_inside_tree() or not page.has_method("rebuild"):
 		return
 	var lobby = load(NET_LOBBY).get("i")
-	if not is_instance_valid(lobby) or not lobby.in_lobby():
+	if not is_instance_valid(lobby) or not lobby.in_lobby() or not lobby.i_am_owner():
 		return
-	var size := big_side(lobby)
-	if size != _last_layout:
-		_last_layout = size
-		_scroll_positions.fill(0)
 	if not lobby.rts() and not lobby.front_game():
 		return
-	if _page_offset > 0:
-		var containers = page.find_children("*", "ScrollContainer", false, false)
-		if not containers.is_empty():
-			var outer: ScrollContainer = containers[0]
-			outer.sort_children.connect(_restore_page.bind(outer, _page_offset), CONNECT_ONE_SHOT)
-			outer.queue_sort()
-		_page_offset = 0
-	if lobby.i_am_owner() and page.has_method("rebuild"):
-		_bind_arrows(page, lobby)
-	if size <= 5:
-		return
-	var side := 0
-	for list in page.find_children("*", "VBoxContainer", true, false):
-		if not list.get_parent() is MarginContainer or list.get_child_count() < size:
-			continue
-		var first = list.get_child(0)
-		if not first is Button or not list.get_child(size - 1) is Button:
-			continue
-		# Keep the original column and its bot selector stationary. Only
-		# the seat buttons belong to the scrolling viewport.
-		var scroll := ScrollContainer.new()
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-		var seats := VBoxContainer.new()
-		var gap: int = list.get_theme_constant("separation")
-		seats.add_theme_constant_override("separation", gap)
-		seats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var height: float = first.get_combined_minimum_size().y
-		scroll.custom_minimum_size = Vector2(first.custom_minimum_size.x, height * 5 + gap * 4)
-		scroll.add_child(seats)
-		for i in size:
-			list.get_child(0).reparent(seats, false)
-		list.add_child(scroll)
-		list.move_child(scroll, 0)
-		_restore_scroll(scroll, side)
-		side += 1
-		if side == 2:
-			break
-
-
-# The game's two arrow buttons both forward to the same forward-only
-# callback. Keep the row itself intact, including keyboard activation.
-func _bind_arrows(page, lobby) -> void:
 	var side := 0
 	for row in page.find_children("*", "Button", true, false):
 		var team: bool = row.text == "Teams"
@@ -290,8 +235,6 @@ func _bind_arrows(page, lobby) -> void:
 func _adjust(page, lobby, side: int, direction: int) -> void:
 	if not lobby.in_lobby() or not lobby.i_am_owner():
 		return
-	var containers = page.find_children("*", "ScrollContainer", false, false)
-	_page_offset = containers[0].scroll_vertical if not containers.is_empty() else 0
 	var rules = load(RTS_LOBBY)
 	if side < 0:
 		if lobby.rts():
@@ -319,26 +262,6 @@ func _adjust(page, lobby, side: int, direction: int) -> void:
 				bots._put(lobby, picks)
 			lobby.fit_members()
 			return
-
-
-func _restore_page(outer: ScrollContainer, offset: int) -> void:
-	outer.scroll_vertical = offset
-
-
-func _restore_scroll(scroll: ScrollContainer, side: int) -> void:
-	var bar := scroll.get_v_scroll_bar()
-	# The two columns finish layout independently. An early assignment
-	# would be clamped to zero while the content still fits the panel.
-	if bar.page <= 0 or bar.max_value <= bar.page:
-		scroll.sort_children.connect(_restore_scroll.bind(scroll, side), CONNECT_ONE_SHOT)
-		return
-	scroll.scroll_vertical = _scroll_positions[side]
-	bar.value_changed.connect(_remember_scroll.bind(side, scroll))
-
-
-func _remember_scroll(value: float, side: int, scroll: ScrollContainer) -> void:
-	if scroll.is_visible_in_tree() and scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page:
-		_scroll_positions[side] = int(value)
 
 
 # Matches with more than eight people. Their battle runs in a process of its own, which everybody reaches through the host's
